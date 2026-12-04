@@ -151,6 +151,10 @@ jobs:
             os: macos-latest
             args: --mac --x64 --arm64 --config.npmRebuild=true
     runs-on: ${{ matrix.os }}
+    # The steps use bash syntax; Windows runners default to PowerShell.
+    defaults:
+      run:
+        shell: bash
     env:
       # No Apple certificate -> electron-builder ad-hoc signs macOS builds
       # (mac.identity: "-"); don't auto-discover any accidental identity.
