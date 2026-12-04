@@ -22,7 +22,7 @@ let currentSettings: AppSettings | null = null
  * GitHub repository ("owner/repo") that publishes Clonexa releases.
  * Keep in sync with `publish.owner` / `publish.repo` in electron-builder.yml.
  */
-const UPDATE_REPO = 'your-github-username/clonexa'
+const UPDATE_REPO = 'server-gif/Clonexa-software'
 
 function getDbPath(): string {
   return join(app.getPath('userData'), 'clonexa.db')

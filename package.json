@@ -1,11 +1,10 @@
 {
   "name": "clonexa",
   "version": "0.51.0",
-  "description": "Open-source cross-platform website mirroring tool for offline browsing",
+  "description": "Cross-platform website mirroring tool for offline browsing",
   "productName": "Clonexa",
   "main": "./out/main/index.js",
-  "author": "Clonexa Contributors",
-  "license": "MIT",
+  "author": "server",
   "engines": {
     "node": ">=26"
   },

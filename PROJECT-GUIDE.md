@@ -368,7 +368,6 @@ Run `npm run cli -- --help` for all options (concurrency, delay, speed limit, ti
 
 - **Auto-update repo (to do)**: set your GitHub `owner/repo` in two places, `UPDATE_REPO` in `src/main/index.ts` and `publish.owner` / `publish.repo` in `electron-builder.yml` (currently the placeholder `your-github-username/clonexa`). Until then, **Settings → Check for updates shows an error (HTTP 404)**; the startup check fails silently. Updates start working once the repo exists and has a published release.
 - **Network access**: the app only connects to (1) the website being cloned and (2) `api.github.com` / GitHub Releases for updates. No analytics, tracking or other servers.
-- **LICENSE** must keep the original MIT copyright line (license requirement).
 - Pages behind login need the Auth tab; JS-only sites need JS rendering (Chrome/Edge installed).
 - A page that no link, sitemap or script refers to cannot be discovered by any crawler.
 - Some sites randomise file names on every request — each clone captures what the site served at that moment.

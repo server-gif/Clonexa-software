@@ -57,5 +57,5 @@ appImage:
 npmRebuild: false
 publish:
   provider: github
-  owner: your-github-username  # set to your GitHub user/org (also UPDATE_REPO in src/main/index.ts)
-  repo: clonexa
+  owner: server-gif
+  repo: Clonexa-software
