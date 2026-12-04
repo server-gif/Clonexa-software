@@ -1,6 +1,6 @@
 {
   "name": "clonexa",
-  "version": "0.52.0",
+  "version": "0.52.1",
   "description": "Cross-platform website mirroring tool for offline browsing",
   "productName": "Clonexa",
   "main": "./out/main/index.js",
