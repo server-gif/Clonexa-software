@@ -1,0 +1,61 @@
+appId: com.clonexa.app
+productName: Clonexa
+directories:
+  buildResources: resources
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!.githooks/**'
+  - '!.github/**'
+  - '!screenshot.png'
+  - '!scripts/*'
+  - '!build/*'
+  - '!electron.vite.config.*'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,eslint.config.*}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{README.md,CONTRIBUTING.md,LICENSE,AGENTS.md,CHANGELOG.md}'
+  - '!**/*.tsbuildinfo'
+  - '!node_modules/**/*.map'
+  - '!node_modules/**/*.d.ts'
+  - '!node_modules/**/{test,tests,__tests__,docs,examples}'
+asarUnpack:
+  - resources/**
+win:
+  executableName: clonexa
+  icon: resources/icon.ico
+  signAndEditExecutable: false
+nsis:
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  icon: resources/icon.png
+  # Both entitlements must point at a file that is committed to git.
+  # `build/` is gitignored, so keep them under `resources/` (buildResources dir).
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  notarize: false
+  # No Apple Developer certificate -> ad-hoc sign (self-generated signature).
+  # Needed so the arm64 (Apple Silicon) build isn't rejected as "damaged".
+  identity: "-"
+  # ${arch} keeps the Intel (x64) and Apple Silicon (arm64) builds distinct.
+  artifactName: ${name}-${version}-${arch}.${ext}
+dmg:
+  artifactName: ${name}-${version}-${arch}.${ext}
+linux:
+  target:
+    - AppImage
+    - deb
+  maintainer: clonexa-contributors
+  category: Utility
+  icon: resources/icon.png
+appImage:
+  artifactName: ${name}-${version}.${ext}
+npmRebuild: false
+publish:
+  provider: github
+  owner: your-github-username  # set to your GitHub user/org (also UPDATE_REPO in src/main/index.ts)
+  repo: clonexa
