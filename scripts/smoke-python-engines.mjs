@@ -144,6 +144,15 @@ try {
       console.error(`FAIL ${engine} (${enginesRoot})\n  - ${problems.join('\n  - ')}`)
       console.error('  log:\n    ' + logs.join('\n    '))
       if (stderr.trim()) console.error('  stderr:\n' + stderr)
+      // Also as a GitHub annotation, readable from the API without job logs.
+      if (process.env.GITHUB_ACTIONS) {
+        const text = [...problems, '--- log:', ...logs.slice(-15), '--- stderr:', stderr.trim().slice(-1500)]
+          .join('\n')
+          .replace(/%/g, '%25')
+          .replace(/\r/g, '')
+          .replace(/\n/g, '%0A')
+        console.log(`::error title=Smoke test ${engine} (${arch})::${text}`)
+      }
     } else {
       console.log(`OK   ${engine} (${enginesRoot}): ${saved.length} files, JS render ${checkJs ? 'on' : 'skipped'}`)
     }

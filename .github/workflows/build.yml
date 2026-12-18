@@ -64,3 +64,19 @@ jobs:
 
       - name: Smoke-test Python engines
         run: node scripts/smoke-python-engines.mjs
+
+      # macOS: also the Intel (x64) engine, built and run under Rosetta,
+      # exactly as release.yml does for the x64 installer.
+      - uses: actions/setup-python@v6
+        id: py_x64
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.14'
+          architecture: x64
+
+      - name: Build + smoke-test x64 Python engines (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          node scripts/build-python-engines.mjs --arch x64 --python '${{ steps.py_x64.outputs.python-path }}'
+          node scripts/smoke-python-engines.mjs --arch x64
