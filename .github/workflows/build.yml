@@ -9,6 +9,10 @@ name: Build
 
 on:
   push:
+    # With only a tag filter GitHub never runs this for branch pushes, so
+    # list branches explicitly.
+    branches:
+      - '**'
     # Release tags are handled by release.yml; skip them here.
     tags-ignore:
       - 'v*'
