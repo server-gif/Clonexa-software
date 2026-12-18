@@ -19,6 +19,11 @@
     "noProjectsHint": "Click \"Normal Full Site\" to get started",
     "deleteProject": "Delete Project"
   },
+  "urlCheck": {
+    "spaces": "A website URL cannot contain spaces.",
+    "protocol": "Only website links (http:// or https://) are supported.",
+    "host": "Enter a valid website address, e.g. https://example.com"
+  },
   "home": {
     "welcome": "Welcome to Clonexa",
     "subtitle": "Download entire websites for offline browsing",

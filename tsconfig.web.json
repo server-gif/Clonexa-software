@@ -13,12 +13,14 @@
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
-      "@/*": ["./src/renderer/src/*"]
+      "@/*": ["./src/renderer/src/*"],
+      "@core/*": ["./src/core/*"]
     }
   },
   "include": [
     "src/renderer/src/**/*",
     "src/renderer/src/**/*.vue",
+    "src/core/url-validate.ts",
     "src/preload/index.d.ts"
   ]
 }

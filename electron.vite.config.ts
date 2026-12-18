@@ -24,7 +24,9 @@ export default defineConfig({
     },
     resolve: {
       alias: {
-        '@': resolve('src/renderer/src')
+        '@': resolve('src/renderer/src'),
+        // Only dependency-free core modules (e.g. url-validate) belong here.
+        '@core': resolve('src/core')
       }
     },
     plugins: [vue(), vuetify({ autoImport: true })]

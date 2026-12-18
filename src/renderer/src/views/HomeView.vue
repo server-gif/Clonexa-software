@@ -16,7 +16,8 @@
             :label="t('home.enterUrl')"
             placeholder="https://example.com"
             prepend-inner-icon="mdi-link"
-            hide-details
+            :hide-details="!quickUrlError"
+            :error-messages="quickUrlError"
             @keyup.enter="quickCreate('normal')"
           />
         </v-col>
@@ -119,6 +120,7 @@ import { useProjectStore } from '../stores/project-store'
 import { storeToRefs } from 'pinia'
 import { useDownloadStore } from '../stores/download-store'
 import logoUrl from '../assets/clonexa.png'
+import { checkWebsiteUrl } from '@core/url-validate'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -128,16 +130,12 @@ const downloadStore = useDownloadStore()
 
 const quickUrl = ref('https://')
 
-const canQuickCreate = computed(() => {
-  const raw = quickUrl.value.trim()
-  if (!raw) return false
-  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
-  try {
-    const parsed = new URL(candidate)
-    return ['http:', 'https:'].includes(parsed.protocol) && !!parsed.hostname
-  } catch {
-    return false
-  }
+const quickUrlCheck = computed(() => checkWebsiteUrl(quickUrl.value))
+const canQuickCreate = computed(() => quickUrlCheck.value.ok)
+// Nothing typed yet (empty / just "https://") is not an error, only invalid text is.
+const quickUrlError = computed(() => {
+  const c = quickUrlCheck.value
+  return c.ok || c.reason === 'empty' ? '' : t(`urlCheck.${c.reason}`)
 })
 
 const recentProjects = computed(() =>
@@ -151,15 +149,10 @@ const activeCount = computed(() => projectStore.projects.filter(p => p.status ==
 const totalSize = computed(() => projectStore.projects.reduce((sum, p) => sum + (p.stats?.totalBytes || 0), 0))
 
 async function quickCreate(projectMode: 'normal' | 'cloaking'): Promise<void> {
-  if (!canQuickCreate.value) return
-  const raw = quickUrl.value.trim()
-  const normalizedUrl = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
-  let hostname: string
-  try {
-    hostname = new URL(normalizedUrl).hostname
-  } catch {
-    return
-  }
+  const check = quickUrlCheck.value
+  if (!check.ok) return
+  const normalizedUrl = check.url
+  const hostname = check.hostname
 
   // Both buttons clone the full site (unlimited depth/pages, sitemap seeding on);
   // the mode decides whether the cloaking stack runs. Partial config is merged

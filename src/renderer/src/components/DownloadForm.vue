@@ -42,6 +42,7 @@
           :label="t('project.url')"
           :hint="t('project.urlHint')"
           persistent-hint
+          :error-messages="urlError"
           prepend-inner-icon="mdi-link"
           placeholder="https://example.com"
           @blur="autoFillName"
@@ -365,6 +366,7 @@ import { useSettingsStore } from '../stores/settings-store'
 import { useProjectStore } from '../stores/project-store'
 import { useDownloadStore } from '../stores/download-store'
 import ScheduleManager from './ScheduleManager.vue'
+import { checkWebsiteUrl } from '@core/url-validate'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -399,13 +401,12 @@ const crawlActive = computed(
   () => downloadStore.isRunning(props.projectId) || downloadStore.isPaused(props.projectId)
 )
 
-const urlValid = computed(() => {
-  try {
-    const u = new URL(form.value.url.trim())
-    return u.protocol === 'http:' || u.protocol === 'https:'
-  } catch {
-    return false
-  }
+const urlCheck = computed(() => checkWebsiteUrl(form.value.url))
+const urlValid = computed(() => urlCheck.value.ok)
+// Nothing typed yet (empty / just "https://") is not an error, only invalid text is.
+const urlError = computed(() => {
+  const c = urlCheck.value
+  return c.ok || c.reason === 'empty' ? '' : t(`urlCheck.${c.reason}`)
 })
 const chromiumDetected = ref(false)
 const chromiumPath = ref('')
@@ -621,11 +622,9 @@ async function refreshDiskTaken(): Promise<void> {
 function autoFillName(): void {
   const normalizedName = (form.value.name || '').trim()
   const canAutoFill = !normalizedName || normalizedName === 'New Project' || normalizedName === 'Untitled Project'
-  if (!canAutoFill || !form.value.url) return
-  try {
-    const url = new URL(form.value.url)
-    form.value.name = url.hostname
-  } catch { /* skip */ }
+  if (!canAutoFill) return
+  const check = checkWebsiteUrl(form.value.url)
+  if (check.ok) form.value.name = check.hostname
 }
 
 async function selectBaseDir(): Promise<void> {
@@ -730,21 +729,16 @@ function buildProjectPayload(): {
   schedule: any
 } {
   const name = form.value.name.trim()
-  const url = form.value.url.trim()
   const baseDir = form.value.baseDir.trim()
 
-  if (!url) {
-    throw new Error('Project URL is empty')
+  const check = checkWebsiteUrl(form.value.url)
+  if (!check.ok) {
+    throw new Error(
+      check.reason === 'empty' ? 'Project URL is empty' : t(`urlCheck.${check.reason}`)
+    )
   }
-
-  try {
-    const parsed = new URL(url)
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      throw new Error('Only http and https URLs are supported')
-    }
-  } catch (err: any) {
-    throw new Error(`Invalid URL: ${err?.message || String(err)}`, { cause: err })
-  }
+  // Saved with its scheme filled in (e.g. "example.com" -> "https://example.com").
+  const url = check.url
 
   if (!baseDir) {
     throw new Error('Please choose a base output directory')
