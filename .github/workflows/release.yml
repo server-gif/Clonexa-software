@@ -241,12 +241,13 @@ jobs:
       # Real end-to-end crawl with each bundled engine (incl. Chrome JS render;
       # runners ship Google Chrome). A broken engine stops the release here,
       # before any installer is published. On macOS the x64 engine runs under
-      # Rosetta.
+      # Rosetta, where Playwright cannot start Chrome (on a real Intel Mac both
+      # run natively), so it is tested without JS rendering.
       - name: Smoke-test Python engines
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
             node scripts/smoke-python-engines.mjs --arch arm64
-            node scripts/smoke-python-engines.mjs --arch x64
+            node scripts/smoke-python-engines.mjs --arch x64 --no-js
           else
             node scripts/smoke-python-engines.mjs --arch x64
           fi
@@ -264,7 +265,7 @@ jobs:
             Linux)   node scripts/smoke-python-engines.mjs --dir dist/linux-unpacked/resources/python-engine ;;
             macOS)
               node scripts/smoke-python-engines.mjs --dir dist/mac-arm64/Clonexa.app/Contents/Resources/python-engine
-              node scripts/smoke-python-engines.mjs --dir dist/mac/Clonexa.app/Contents/Resources/python-engine ;;
+              node scripts/smoke-python-engines.mjs --dir dist/mac/Clonexa.app/Contents/Resources/python-engine --no-js ;;
           esac
 
       - name: Upload installers

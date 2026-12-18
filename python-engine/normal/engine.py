@@ -211,8 +211,19 @@ class Engine:
             else:
                 try:
                     self._browser = await pw.chromium.launch(channel="chrome", **kwargs)
-                except Exception:  # noqa: BLE001
-                    self._browser = await pw.chromium.launch(**kwargs)  # bundled chromium
+                except Exception as chrome_err:  # noqa: BLE001
+                    try:
+                        self._browser = await pw.chromium.launch(**kwargs)  # bundled chromium
+                    except Exception:  # noqa: BLE001
+                        # The packaged app ships no Chromium of its own, so the
+                        # fallback's "run playwright install" advice is misleading:
+                        # report why the user's Google Chrome could not be used.
+                        first = (str(chrome_err).strip().splitlines() or [""])[0]
+                        raise RuntimeError(
+                            "Google Chrome is required for JS rendering but could "
+                            f"not be started ({first}). Install Google Chrome, or "
+                            "set a Chromium path in Settings."
+                        ) from None
             ipc.log("info", "JS renderer (Playwright) ready")
         except Exception as e:  # noqa: BLE001
             ipc.log("warn", f"JS renderer unavailable, static only: {e}")

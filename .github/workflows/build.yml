@@ -66,7 +66,9 @@ jobs:
         run: node scripts/smoke-python-engines.mjs
 
       # macOS: also the Intel (x64) engine, built and run under Rosetta,
-      # exactly as release.yml does for the x64 installer.
+      # exactly as release.yml does for the x64 installer. Playwright cannot
+      # start Chrome under Rosetta (a real Intel Mac runs both natively), so
+      # this one is tested without JS rendering.
       - uses: actions/setup-python@v6
         id: py_x64
         if: runner.os == 'macOS'
@@ -79,4 +81,4 @@ jobs:
         shell: bash
         run: |
           node scripts/build-python-engines.mjs --arch x64 --python '${{ steps.py_x64.outputs.python-path }}'
-          node scripts/smoke-python-engines.mjs --arch x64
+          node scripts/smoke-python-engines.mjs --arch x64 --no-js

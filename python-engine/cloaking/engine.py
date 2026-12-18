@@ -370,8 +370,19 @@ class Engine:
             else:
                 try:
                     self._browser = await pw.chromium.launch(channel="chrome", **kwargs)
-                except Exception:
-                    self._browser = await pw.chromium.launch(**kwargs)
+                except Exception as chrome_err:
+                    try:
+                        self._browser = await pw.chromium.launch(**kwargs)  # bundled chromium
+                    except Exception:
+                        # The packaged app ships no Chromium of its own, so the
+                        # fallback's "run playwright install" advice is misleading:
+                        # report why the user's Google Chrome could not be used.
+                        first = (str(chrome_err).strip().splitlines() or [""])[0]
+                        raise RuntimeError(
+                            "Google Chrome is required for JS rendering but could "
+                            f"not be started ({first}). Install Google Chrome, or "
+                            "set a Chromium path in Settings."
+                        ) from None
             ipc.log("info", "JS renderer (Playwright) ready")
         except Exception as e:
             ipc.log("warn", f"JS renderer unavailable, static only: {e}")
@@ -639,7 +650,11 @@ class Engine:
             return
         self.emit_stats(current=url)
 
-        if is_page and self._browser is not None:
+        # Pages always go through _process_page, even with no browser (Chrome
+        # missing / JS rendering off): its render then returns None and it falls
+        # back to a plain HTTP fetch that still saves the page AND follows its
+        # links. Treating pages as assets here would stop the crawl at the entry page.
+        if is_page:
             await self._process_page(client, url, depth, queue)
             return
 
