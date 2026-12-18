@@ -79,12 +79,15 @@ export function describeProxyCheck(proxy: ProxyConfig, result: ProxyCheckResult)
   return `Proxy ${at} is working${where ? ` (websites see ${where})` : ''}, ${result.ms} ms`
 }
 
-function describeError(err: unknown): string {
+/** Exported for tests. */
+export function describeError(err: unknown): string {
   const e = err as { message?: string; code?: string; cause?: { code?: string; message?: string } }
   const text = `${e?.message ?? ''} ${e?.code ?? ''} ${e?.cause?.code ?? ''} ${e?.cause?.message ?? ''}`
-  if (/407/.test(text)) return 'Wrong proxy username or password (407).'
+  // Connection-level failures first: their text carries the proxy's address,
+  // and a port such as 54073 must not be mistaken for an HTTP 407.
   if (/ECONNREFUSED/.test(text)) return 'The proxy refused the connection (wrong port, or the proxy is down).'
   if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'Proxy host not found (check the host name).'
+  if (/(?<![\d.:])407(?!\d)/.test(text)) return 'Wrong proxy username or password (407).'
   if (/TIMEOUT|ETIMEDOUT|timed? ?out/i.test(text)) return 'The proxy did not answer in time (down or too slow).'
   if (/ECONNRESET|socket hang up|closed/i.test(text)) return 'The proxy closed the connection.'
   if (/\(40[0-9]\)|\(5\d\d\)/.test(text)) return `The proxy rejected the request: ${e?.message ?? 'unknown error'}`

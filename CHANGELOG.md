@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - run Build workflow on branch pushes
 - Cloaking mode cloned only the first page when Google Chrome was not available
 - Clear "Google Chrome is required" message instead of a misleading Playwright hint
+- Proxy check reported "wrong username or password" for a refused connection when the port contained 407
 
 ## [0.52.1] - 2026-12-04
 
