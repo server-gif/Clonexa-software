@@ -73,6 +73,8 @@ npm run build:linux
 npm run build:unpack
 ```
 
+These also build the Python crawl engines with PyInstaller (`npm run build:engines`, needs Python 3 on PATH) into `build/python-engine/<arch>/`, which electron-builder ships as `resources/python-engine/`.
+
 Run the CLI:
 
 ```sh

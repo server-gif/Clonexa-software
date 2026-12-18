@@ -1,6 +1,7 @@
 import { load, type CheerioAPI } from 'cheerio'
 import type { DiscoveredUrl, ResourceType } from '../types'
 import { parseSrcset } from './srcset-parser'
+import { parseJs } from './js-parser'
 
 export function parseHtml(html: string, baseUrl: string): DiscoveredUrl[] {
   const $ = load(html)
@@ -45,8 +46,8 @@ export function parseHtml(html: string, baseUrl: string): DiscoveredUrl[] {
     }
   })
 
-  // <picture> <source srcset>
-  $('picture source[srcset]').each((_, el) => {
+  // <source srcset> (inside <picture>, and standalone)
+  $('source[srcset]').each((_, el) => {
     const srcset = $(el).attr('srcset')
     if (srcset) {
       for (const entry of parseSrcset(srcset)) {
@@ -67,6 +68,51 @@ export function parseHtml(html: string, baseUrl: string): DiscoveredUrl[] {
   $('source[src]').each((_, el) => {
     const src = $(el).attr('src')
     if (src) push(urls, src, 'media', base, 'src')
+  })
+
+  // <track src> (subtitles/captions for video & audio)
+  $('track[src]').each((_, el) => {
+    const src = $(el).attr('src')
+    if (src) push(urls, src, 'other', base, 'src')
+  })
+
+  // Lazy-loaded media. Many sites defer real URLs into data-* attributes and
+  // swap them in with JS on scroll/intersection; without these the offline
+  // copy loses images that never appear in plain src/srcset.
+  const LAZY_URL_ATTRS = [
+    'data-src',
+    'data-lazy-src',
+    'data-original',
+    'data-original-src',
+    'data-url',
+    'data-image',
+    'data-hi-res-src',
+    'data-fallback-src',
+    'data-echo'
+  ]
+  const LAZY_SRCSET_ATTRS = ['data-srcset', 'data-lazy-srcset', 'data-bgset']
+  const LAZY_BG_ATTRS = ['data-bg', 'data-background', 'data-background-image', 'data-poster']
+  const lazySelector = [...LAZY_URL_ATTRS, ...LAZY_SRCSET_ATTRS, ...LAZY_BG_ATTRS]
+    .map((a) => `[${a}]`)
+    .join(', ')
+  $(lazySelector).each((_, el) => {
+    const $el = $(el)
+    for (const attr of LAZY_URL_ATTRS) {
+      const v = $el.attr(attr)
+      if (v) push(urls, v, 'image', base, attr)
+    }
+    for (const attr of LAZY_SRCSET_ATTRS) {
+      const v = $el.attr(attr)
+      if (v) {
+        for (const entry of parseSrcset(v)) push(urls, entry, 'image', base, attr)
+      }
+    }
+    for (const attr of LAZY_BG_ATTRS) {
+      const v = $el.attr(attr)
+      if (!v) continue
+      const urlMatch = v.match(/url\(\s*['"]?([^'")\s]+)['"]?\s*\)/i)
+      push(urls, urlMatch ? urlMatch[1] : v, 'image', base, attr)
+    }
   })
 
   // <iframe src>
@@ -117,6 +163,21 @@ export function parseHtml(html: string, baseUrl: string): DiscoveredUrl[] {
       for (const m of matches) {
         push(urls, m[1], 'image', base, 'style')
       }
+    }
+  })
+
+  // Inline <script> blocks. Many sites (especially SPAs and "cloaked"
+  // pages) embed route configs, API endpoints and data-URLs inside inline scripts
+  // rather than <a href>. Scan them the same way we scan external JS files
+  // so those pages get discovered too.
+  $('script').each((_, el) => {
+    const $el = $(el)
+    // External scripts are already discovered by the <script src> pass above.
+    if ($el.attr('src')) return
+    const code = $el.text()
+    if (!code || code.length < 8) return
+    for (const found of parseJs(code, base)) {
+      urls.push(found)
     }
   })
 

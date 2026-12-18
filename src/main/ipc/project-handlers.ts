@@ -4,6 +4,7 @@ import type { StateManager } from '../../core/state-manager'
 import type { Scheduler } from '../../core/scheduler'
 import type { CrawlProject, AppSettings } from '../../core/types'
 import { defaultCrawlConfig, defaultStats, defaultAppSettings } from '../../core/types'
+import { checkProxy } from '../../core/proxy-check'
 
 export function registerProjectHandlers(
   stateManager: StateManager,
@@ -44,6 +45,7 @@ export function registerProjectHandlers(
       name: data.name || 'Untitled Project',
       url: data.url || '',
       outputDir: data.outputDir || '',
+      mode: data.mode === 'cloaking' ? 'cloaking' : 'normal',
       status: 'idle',
       // Partial configs (e.g. quick-grab presets) merge over the
       // settings-aware defaults so the crawler always sees a full CrawlConfig.
@@ -68,6 +70,18 @@ export function registerProjectHandlers(
   ipcMain.handle('project:delete', (_event, id: string) => {
     scheduler.unscheduleProject(id)
     stateManager.deleteProject(id)
+  })
+
+  ipcMain.handle('settings:test-proxy', (_event, incoming: Partial<AppSettings> | undefined) => {
+    // Test what the form shows now (it may not be saved yet), else the saved settings.
+    const s = { ...stateManager.getAppSettings(), ...(incoming ?? {}) }
+    return checkProxy({
+      host: String(s.proxyHost ?? '').trim(),
+      port: Number(s.proxyPort) || 0,
+      username: s.proxyUsername || undefined,
+      password: s.proxyPassword || undefined,
+      protocol: 'http'
+    })
   })
 
   ipcMain.handle('settings:get', () => {

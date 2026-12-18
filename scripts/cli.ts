@@ -35,6 +35,7 @@ interface CliOptions {
   chromiumPath?: string
   ignoreRobots: boolean
   single: boolean
+  proxy?: string
 }
 
 const USAGE = `Usage: npm run cli -- <url> [options]
@@ -54,12 +55,37 @@ Options:
       --exclude-ext <list> Never save these extensions
       --js                 Render pages with headless Chrome/Chromium
       --chromium-path <p>  Explicit browser executable for --js
+      --proxy <url>        Route all requests through a proxy, e.g.
+                           http://user:pass@host:port (http, https or socks5)
       --ignore-robots      Do not respect robots.txt (default: respect)
       --single             Single page mode: start page + assets only
   -h, --help               Show this help
 
 Resume: re-running with the same output directory continues where the
 previous crawl stopped (state is kept in <out>/.clonexa-state.json).`
+
+/** `http://user:pass@host:port` -> ProxyConfig (credentials optional). */
+function parseProxy(value: string): NonNullable<CrawlProject['config']['proxy']> {
+  let u: URL
+  try {
+    u = new URL(value.includes('://') ? value : `http://${value}`)
+  } catch {
+    console.error(`Error: invalid --proxy value: ${value}`)
+    process.exit(1)
+  }
+  const protocol = u.protocol.replace(':', '')
+  if (protocol !== 'http' && protocol !== 'https' && protocol !== 'socks5') {
+    console.error(`Error: --proxy protocol must be http, https or socks5 (got ${protocol})`)
+    process.exit(1)
+  }
+  return {
+    host: u.hostname,
+    port: Number(u.port) || (protocol === 'https' ? 443 : 8080),
+    username: u.username ? decodeURIComponent(u.username) : undefined,
+    password: u.password ? decodeURIComponent(u.password) : undefined,
+    protocol
+  }
+}
 
 function parseArgs(argv: string[]): CliOptions {
   const opts: CliOptions = {
@@ -131,6 +157,9 @@ function parseArgs(argv: string[]): CliOptions {
         break
       case '--domain':
         opts.domain = next() as CliOptions['domain']
+        break
+      case '--proxy':
+        opts.proxy = next()
         break
       case '--include-ext':
         opts.includeExt = list(next())
@@ -310,6 +339,9 @@ async function main(): Promise<void> {
     name: basename(opts.out),
     url: opts.url,
     outputDir: opts.out,
+    // The CLI drives cloaking through its own config flags, not the project
+    // mode, so it stays 'normal': no entry-page cloaking pre-check is forced.
+    mode: 'normal',
     status: 'idle',
     config: {
       maxDepth: opts.depth,
@@ -324,6 +356,7 @@ async function main(): Promise<void> {
       enableJsRendering: opts.jsRendering,
       jsRenderWaitTime: 3000,
       ...(chromiumPath ? { chromiumPath } : {}),
+      ...(opts.proxy ? { proxy: parseProxy(opts.proxy) } : {}),
       domainRestriction: opts.domain,
       filters: {
         includePatterns: [],

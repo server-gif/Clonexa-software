@@ -1,5 +1,27 @@
 <template>
   <v-card flat class="pa-3">
+    <!-- Mode banner -->
+    <v-alert
+      :type="projectMode === 'cloaking' ? undefined : 'info'"
+      :color="projectMode === 'cloaking' ? 'deep-purple' : undefined"
+      variant="tonal"
+      density="compact"
+      class="mb-4"
+      :icon="projectMode === 'cloaking' ? 'mdi-incognito' : 'mdi-web'"
+    >
+      <span class="font-weight-medium">
+        {{ projectMode === 'cloaking' ? t('form.cloakModeTitle') : t('form.normalModeTitle') }}
+      </span>
+      <div class="text-caption mt-1">
+        {{ projectMode === 'cloaking' ? t('form.cloakModeHint') : t('form.normalModeHint') }}
+      </div>
+      <div v-if="projectMode === 'cloaking'" class="mt-1">
+        <v-btn size="x-small" variant="text" prepend-icon="mdi-cog-outline" @click="goProxySettings">
+          {{ t('form.cloakProxyLink') }}
+        </v-btn>
+      </div>
+    </v-alert>
+
     <!-- Live-crawl notice -->
     <v-alert
       v-if="crawlActive"
@@ -338,12 +360,19 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useSettingsStore } from '../stores/settings-store'
 import { useProjectStore } from '../stores/project-store'
 import { useDownloadStore } from '../stores/download-store'
 import ScheduleManager from './ScheduleManager.vue'
 
 const { t } = useI18n()
+const router = useRouter()
+const projectMode = ref<'normal' | 'cloaking'>('normal')
+
+function goProxySettings(): void {
+  router.push('/settings')
+}
 const settingsStore = useSettingsStore()
 const projectStore = useProjectStore()
 const downloadStore = useDownloadStore()
@@ -390,7 +419,7 @@ const form = ref({
   url: 'https://',
   baseDir: '',
   config: {
-    maxDepth: 5,
+    maxDepth: 0,
     maxPages: 0,
     maxFileSize: 100,
     concurrency: 4,
@@ -399,7 +428,7 @@ const form = ref({
     timeout: 30,
     userAgent: 'Clonexa/1.0',
     respectRobotsTxt: true,
-    enableJsRendering: false,
+    enableJsRendering: true,
     jsRenderWaitTime: 3000,
     domainRestriction: 'same-host' as const,
     filters: {
@@ -466,6 +495,7 @@ const presets = computed(() => [
 onMounted(async () => {
   const project = await projectStore.loadProject(props.projectId)
   if (project) {
+    projectMode.value = project.mode === 'cloaking' ? 'cloaking' : 'normal'
     form.value.name = project.name
     form.value.url = project.url
     // Extract baseDir from existing outputDir (parent of project subfolder)
@@ -503,6 +533,19 @@ onMounted(async () => {
   }
   markSavedSnapshot()
   formInitialized.value = true
+  await refreshDiskTaken()
+
+  // A never-run project whose saved folder now holds another clone's leftovers
+  // should retarget to a fresh folder, so the Files tab shows an empty folder
+  // (not someone else's files) before the user starts the download.
+  const proj = projectStore.getProjectById(props.projectId)
+  const ran = !!proj && (proj.status !== 'idle' || (proj.stats?.filesDownloaded ?? 0) > 0)
+  const fresh = computedOutputDir.value
+  if (!ran && proj?.outputDir && fresh && fresh !== proj.outputDir) {
+    try {
+      await projectStore.updateProject(props.projectId, { outputDir: fresh })
+    } catch { /* non-fatal: Save/Start will set it */ }
+  }
 })
 
 /** Sanitize name for use as folder name */
@@ -511,11 +554,69 @@ function sanitizeFolderName(name: string): string {
 }
 
 /** Computed full output directory: baseDir / sanitized project name */
+/**
+ * The project's folder: `<baseDir>/<name>`, or `<name>-2`, `<name>-3`, … when
+ * another project already saves into that folder, so two projects (e.g. two
+ * clones of the same site) never mix their files.
+ */
+const dirKey = (dir: string): string => dir.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()
+
+/** Folder keys that already hold files on disk (another clone's leftovers). */
+const diskTaken = ref<Set<string>>(new Set())
+
 const computedOutputDir = computed(() => {
   if (!form.value.baseDir || !form.value.name) return ''
   const sep = form.value.baseDir.includes('\\') ? '\\' : '/'
-  return form.value.baseDir + sep + sanitizeFolderName(form.value.name)
+  const base = form.value.baseDir + sep + sanitizeFolderName(form.value.name)
+  const ownProject = projectStore.getProjectById(props.projectId)
+  const own = ownProject?.outputDir
+  // Only treat the project's own folder as rightfully its own once it has
+  // actually produced files; a fresh project that has never run must still move
+  // off a folder left behind by an earlier clone (CLI run or deleted project).
+  const ownHasRun = !!ownProject && (ownProject.status !== 'idle' || (ownProject.stats?.filesDownloaded ?? 0) > 0)
+  const taken = new Set(
+    projectStore.projects
+      .filter((p) => p.id !== props.projectId && p.outputDir)
+      .map((p) => dirKey(p.outputDir))
+  )
+  // A folder is free only when no other project claims it AND it holds no files
+  // on disk — unless it is this project's own folder and it has already run.
+  const isTaken = (dir: string): boolean => {
+    const k = dirKey(dir)
+    if (own && ownHasRun && dirKey(own) === k) return false
+    return taken.has(k) || diskTaken.value.has(k)
+  }
+  let dir = base
+  for (let n = 2; isTaken(dir); n++) {
+    dir = `${base}-${n}`
+  }
+  return dir
 })
+
+/**
+ * Probe the candidate folders on disk so `computedOutputDir` can skip ones that
+ * already hold files. Runs when the base folder or project name changes.
+ */
+async function refreshDiskTaken(): Promise<void> {
+  const baseDir = form.value.baseDir
+  const name = form.value.name
+  if (!baseDir || !name) {
+    diskTaken.value = new Set()
+    return
+  }
+  const sep = baseDir.includes('\\') ? '\\' : '/'
+  const base = baseDir + sep + sanitizeFolderName(name)
+  const candidates = [base, ...Array.from({ length: 19 }, (_, i) => `${base}-${i + 2}`)]
+  const found = new Set<string>()
+  await Promise.all(
+    candidates.map(async (dir) => {
+      try {
+        if (await window.api.dirHasFiles(dir)) found.add(dirKey(dir))
+      } catch { /* treat as free */ }
+    })
+  )
+  diskTaken.value = found
+}
 
 function autoFillName(): void {
   const normalizedName = (form.value.name || '').trim()
@@ -700,6 +801,11 @@ watch(() => form.value.url, () => {
   if (!currentName || currentName === 'New Project' || currentName === 'Untitled Project') {
     autoFillName()
   }
+})
+
+watch([() => form.value.baseDir, () => form.value.name], () => {
+  if (!formInitialized.value) return
+  void refreshDiskTaken()
 })
 
 watch([

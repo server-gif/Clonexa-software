@@ -9,6 +9,7 @@ function makeProject(id: string, schedule?: { enabled: boolean; cron: string; in
     name: `Project ${id}`,
     url: 'https://example.com/',
     outputDir: '/tmp/x',
+    mode: 'normal',
     status: 'idle',
     config: defaultCrawlConfig(),
     stats: defaultStats(),

@@ -2,8 +2,17 @@ import { ipcMain, app, Notification, type BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import type { StateManager } from '../../core/state-manager'
 import { Crawler } from '../../core/crawler'
+import { PythonCrawler } from '../python-bridge'
 import { captureAuthCookies } from '../../core/auth-manager'
 import type { CrawlProject, CrawlStats } from '../../core/types'
+import { defaultCrawlConfig } from '../../core/types'
+
+/**
+ * Either crawl implementation; both expose the same surface the IPC layer uses.
+ * Normal projects run on the standalone Python engine (`python-engine/normal`);
+ * cloaking projects stay on the in-process TypeScript crawler.
+ */
+type AnyCrawler = Crawler | PythonCrawler
 
 export interface CrawlHandlerApi {
   launchCrawl: (
@@ -15,7 +24,7 @@ export function registerCrawlHandlers(
   stateManager: StateManager,
   getMainWindow: () => BrowserWindow | null
 ): CrawlHandlerApi {
-  const activeCrawlers = new Map<string, Crawler>()
+  const activeCrawlers = new Map<string, AnyCrawler>()
 
   /** Mirror crawl progress on the taskbar/dock icon. */
   function updateTaskbarProgress(stats: CrawlStats): void {
@@ -80,24 +89,51 @@ export function registerCrawlHandlers(
       project = { ...project, outputDir }
     }
 
-    // Apply global app-settings overrides: saved Chromium path and proxy
+    // Apply global app-settings overrides: saved Chromium path and proxy.
     const appSettings = stateManager.getAppSettings()
     const config = { ...project.config }
     if (appSettings.chromiumPath) {
       config.chromiumPath = appSettings.chromiumPath
     }
-    if (appSettings.proxyEnabled && appSettings.proxyHost) {
-      config.proxy = {
-        host: appSettings.proxyHost,
-        port: appSettings.proxyPort,
-        username: appSettings.proxyUsername || undefined,
-        password: appSettings.proxyPassword || undefined,
-        protocol: 'http'
+
+    // The project's mode decides the cloaking stack. A normal project never runs
+    // cloaking (a cloaking site is mirrored as its safe page, no _cloaking
+    // folder); a cloaking project enables the full stack plus the proxy. Proxy
+    // is a cloaking-only concern, so a normal crawl ignores it.
+    const base = config.cloaking ?? defaultCrawlConfig().cloaking!
+    if (project.mode === 'cloaking') {
+      config.cloaking = {
+        ...base,
+        enabled: true,
+        strategy: 'auto',
+        probeConditions: appSettings.probeConditions !== false
       }
+      if (appSettings.proxyEnabled && appSettings.proxyHost) {
+        config.proxy = {
+          host: appSettings.proxyHost,
+          port: appSettings.proxyPort,
+          username: appSettings.proxyUsername || undefined,
+          password: appSettings.proxyPassword || undefined,
+          protocol: 'http'
+        }
+      }
+    } else {
+      config.cloaking = {
+        ...base,
+        enabled: false,
+        strategy: 'normal',
+        saveVariants: false,
+        probeConditions: false
+      }
+      config.proxy = undefined
     }
     project = { ...project, config }
 
-    const crawler = new Crawler(project, stateManager)
+    // Both modes run on their own standalone Python engine (python-engine/normal
+    // and python-engine/cloaking); PythonCrawler resolves the right one from the
+    // project's mode. The in-process TypeScript Crawler is kept only as a
+    // fallback (and for the CLI).
+    const crawler: AnyCrawler = new PythonCrawler(project, stateManager)
     activeCrawlers.set(projectId, crawler)
 
     // Forward events to renderer (logs are also persisted for the Log tab)

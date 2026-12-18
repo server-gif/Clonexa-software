@@ -10,37 +10,37 @@
     <v-card class="mb-4 pa-3" variant="outlined">
       <div class="text-subtitle-2 mb-2">{{ t('home.quickStart') }}</div>
       <v-row align="center" density="compact">
-        <v-col cols="6">
+        <v-col cols="12">
           <v-text-field
             v-model="quickUrl"
             :label="t('home.enterUrl')"
             placeholder="https://example.com"
             prepend-inner-icon="mdi-link"
             hide-details
-            @keyup.enter="quickCreate('page')"
+            @keyup.enter="quickCreate('normal')"
           />
         </v-col>
-        <v-col cols="2">
-          <v-btn
-            color="primary"
-            variant="tonal"
-            block
-            prepend-icon="mdi-download"
-            :disabled="!canQuickCreate"
-            @click="quickCreate('page')"
-          >
-            {{ t('home.grab') }}
-          </v-btn>
-        </v-col>
-        <v-col cols="4">
+        <v-col cols="6">
           <v-btn
             color="primary"
             block
             prepend-icon="mdi-web"
             :disabled="!canQuickCreate"
-            @click="quickCreate('site')"
+            @click="quickCreate('normal')"
           >
             {{ t('home.cloneFull') }}
+          </v-btn>
+        </v-col>
+        <v-col cols="6">
+          <v-btn
+            color="deep-purple"
+            variant="tonal"
+            block
+            prepend-icon="mdi-incognito"
+            :disabled="!canQuickCreate"
+            @click="quickCreate('cloaking')"
+          >
+            {{ t('home.cloakFull') }}
           </v-btn>
         </v-col>
       </v-row>
@@ -150,7 +150,7 @@ const completedCount = computed(() => projectStore.projects.filter(p => p.status
 const activeCount = computed(() => projectStore.projects.filter(p => p.status === 'crawling').length)
 const totalSize = computed(() => projectStore.projects.reduce((sum, p) => sum + (p.stats?.totalBytes || 0), 0))
 
-async function quickCreate(mode: 'page' | 'site'): Promise<void> {
+async function quickCreate(projectMode: 'normal' | 'cloaking'): Promise<void> {
   if (!canQuickCreate.value) return
   const raw = quickUrl.value.trim()
   const normalizedUrl = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
@@ -161,16 +161,14 @@ async function quickCreate(mode: 'page' | 'site'): Promise<void> {
     return
   }
 
-  // Grab = single page + its assets (predictable scope).
-  // Clone full site = unlimited depth/pages, sitemap seeding on.
-  // Partial config is merged over defaults by the project:create handler.
-  const config =
-    mode === 'site'
-      ? { maxDepth: 0, maxPages: 0, useSitemaps: true }
-      : { maxDepth: 1, maxPages: 1 }
+  // Both buttons clone the full site (unlimited depth/pages, sitemap seeding on);
+  // the mode decides whether the cloaking stack runs. Partial config is merged
+  // over defaults by the project:create handler.
+  const config = { maxDepth: 0, maxPages: 0, useSitemaps: true }
   const project = await projectStore.createProject({
     url: normalizedUrl,
     name: hostname,
+    mode: projectMode,
     config
   })
   if (project) {

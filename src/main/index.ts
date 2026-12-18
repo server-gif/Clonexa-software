@@ -1,5 +1,6 @@
 import { app, shell, BrowserWindow, ipcMain, dialog, net, Tray, Menu, nativeImage } from 'electron'
 import { join } from 'node:path'
+import { promises as fsPromises } from 'node:fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { autoUpdater } from 'electron-updater'
 import { StateManager } from '../core/state-manager'
@@ -299,6 +300,20 @@ function registerGlobalHandlers(): void {
 
   ipcMain.handle('app:get-downloads-path', () => {
     return app.getPath('downloads')
+  })
+
+  // Whether a folder already holds files, so the form can pick a fresh folder
+  // (name-2, name-3, …) instead of showing another clone's leftovers before the
+  // user has downloaded anything.
+  ipcMain.handle('fs:dir-has-files', async (_e, dirPath: string) => {
+    if (typeof dirPath !== 'string' || !dirPath) return false
+    try {
+      const entries = await fsPromises.readdir(dirPath)
+      return entries.length > 0
+    } catch {
+      // Missing folder (ENOENT) or not readable: treat as free to use.
+      return false
+    }
   })
 }
 

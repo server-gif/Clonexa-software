@@ -39,6 +39,7 @@ const api = {
   /* Settings */
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (settings: any) => ipcRenderer.invoke('settings:update', settings),
+  testProxy: (settings: any) => ipcRenderer.invoke('settings:test-proxy', settings),
 
   /* Auth */
   captureAuthCookies: (loginUrl: string) => ipcRenderer.invoke('auth:capture-cookies', loginUrl),
@@ -56,6 +57,7 @@ const api = {
   getProjectFiles: (projectId: string) => ipcRenderer.invoke('project:get-files', projectId),
   getUserDataPath: () => ipcRenderer.invoke('app:get-user-data-path'),
   getDownloadsPath: () => ipcRenderer.invoke('app:get-downloads-path'),
+  dirHasFiles: (dirPath: string) => ipcRenderer.invoke('fs:dir-has-files', dirPath),
 
   /* Events from main process */
   onCrawlEvent: (callback: (projectId: string, event: any) => void) => {

@@ -1,0 +1,9 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+_test_out/
+_test_*.json
+build/
+dist/
+*.spec

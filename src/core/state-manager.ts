@@ -76,6 +76,12 @@ export class StateManager {
     const hasColumn = (name: string): boolean => urlCols.some((c) => c.name === name)
     if (!hasColumn('etag')) this.db.exec('ALTER TABLE urls ADD COLUMN etag TEXT')
     if (!hasColumn('last_modified')) this.db.exec('ALTER TABLE urls ADD COLUMN last_modified TEXT')
+
+    // Project mode (normal mirror vs cloaking capture); older projects are normal.
+    const projectCols = this.db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>
+    if (!projectCols.some((c) => c.name === 'mode')) {
+      this.db.exec("ALTER TABLE projects ADD COLUMN mode TEXT NOT NULL DEFAULT 'normal'")
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -84,14 +90,15 @@ export class StateManager {
 
   createProject(project: CrawlProject): CrawlProject {
     const stmt = this.db.prepare(`
-      INSERT INTO projects (id, name, url, output_dir, status, config, stats, schedule, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO projects (id, name, url, output_dir, mode, status, config, stats, schedule, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     stmt.run(
       project.id,
       project.name,
       project.url,
       project.outputDir,
+      project.mode || 'normal',
       project.status,
       JSON.stringify(project.config),
       JSON.stringify(project.stats),
@@ -119,6 +126,7 @@ export class StateManager {
     if (updates.name !== undefined) { fields.push('name = ?'); values.push(updates.name) }
     if (updates.url !== undefined) { fields.push('url = ?'); values.push(updates.url) }
     if (updates.outputDir !== undefined) { fields.push('output_dir = ?'); values.push(updates.outputDir) }
+    if (updates.mode !== undefined) { fields.push('mode = ?'); values.push(updates.mode) }
     if (updates.status !== undefined) { fields.push('status = ?'); values.push(updates.status) }
     if (updates.config !== undefined) { fields.push('config = ?'); values.push(JSON.stringify(updates.config)) }
     if (updates.stats !== undefined) { fields.push('stats = ?'); values.push(JSON.stringify(updates.stats)) }
@@ -323,6 +331,7 @@ export class StateManager {
       name: row.name,
       url: row.url,
       outputDir: row.output_dir,
+      mode: row.mode === 'cloaking' ? 'cloaking' : 'normal',
       status: row.status,
       config: JSON.parse(row.config || '{}'),
       stats: JSON.parse(row.stats || '{}'),

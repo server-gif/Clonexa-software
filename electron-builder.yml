@@ -18,8 +18,18 @@ files:
   - '!node_modules/**/*.map'
   - '!node_modules/**/*.d.ts'
   - '!node_modules/**/{test,tests,__tests__,docs,examples}'
+  # Python engine sources (and any local .venv) never go into app.asar; the
+  # PyInstaller-built engines ship as extraResources below instead.
+  - '!python-engine/**'
 asarUnpack:
   - resources/**
+# Standalone Python crawl engines, built per CPU arch by
+# `npm run build:engines` (scripts/build-python-engines.mjs). Lands at
+# resources/python-engine/<normal|cloaking>/clonexa-<engine>[.exe], which
+# src/main/python-bridge.ts launches in the packaged app.
+extraResources:
+  - from: build/python-engine/${arch}
+    to: python-engine
 win:
   executableName: clonexa
   icon: resources/icon.ico

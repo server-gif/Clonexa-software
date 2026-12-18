@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-22.04, windows-latest, macos-latest]  # ubuntu-22.04 matches release.yml (glibc)
     runs-on: ${{ matrix.os }}
     env:
       # No signing certificates are configured in this repo.
@@ -46,3 +46,17 @@ jobs:
 
       - name: Build (electron-vite)
         run: npm run build
+
+      # Same PyInstaller engine build as release.yml (host arch), so a broken
+      # engine bundle shows up here instead of in the middle of a release.
+      - uses: actions/setup-python@v6
+        id: py
+        with:
+          python-version: '3.14'
+
+      - name: Build Python engines
+        shell: bash
+        run: node scripts/build-python-engines.mjs --python '${{ steps.py.outputs.python-path }}'
+
+      - name: Smoke-test Python engines
+        run: node scripts/smoke-python-engines.mjs

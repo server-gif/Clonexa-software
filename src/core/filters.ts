@@ -42,7 +42,11 @@ export class FilterEngine {
     this.seedDomain = this.extractDomain(parsed.hostname)
   }
 
-  shouldCrawl(url: string, depth: number): boolean {
+  /**
+   * @param anyDomain skip the domain restriction (used for the files a hidden,
+   *   cloaked page loads from other domains); every other filter still applies.
+   */
+  shouldCrawl(url: string, depth: number, anyDomain = false): boolean {
     if (this.maxDepth > 0 && depth > this.maxDepth) return false
 
     let parsed: URL
@@ -56,7 +60,7 @@ export class FilterEngine {
     if (!['http:', 'https:'].includes(parsed.protocol)) return false
 
     // Domain restriction
-    if (!this.isDomainAllowed(parsed.hostname)) return false
+    if (!anyDomain && !this.isDomainAllowed(parsed.hostname)) return false
 
     // Extension filters
     const ext = extname(parsed.pathname).toLowerCase()

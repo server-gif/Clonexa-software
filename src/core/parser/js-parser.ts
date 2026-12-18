@@ -54,6 +54,16 @@ export function parseJs(source: string, baseUrl: string): DiscoveredUrl[] {
     if (isLikelyAsset(match[1])) add(match[1])
   }
 
+  // Pattern 7: SPA route definitions. Modern single-page apps (and sites
+  // that "cloak" content behind JS routing) declare routes as string paths
+  // with no file extension — e.g. `path: '/dashboard'`, `url: '/games/foo'`,
+  // `to: '/profile'`. Without extracting these, an entire section of the site
+  // stays invisible to the crawler because no <a href> points at it directly.
+  const routePattern = /(?:^|[{,]\s*)(?:path|url|to|route|href|link|redirect)\s*:\s*['"`](\/[a-zA-Z0-9_./-]*[^'"`\s])['"`]/g
+  for (const match of source.matchAll(routePattern)) {
+    add(match[1])
+  }
+
   return urls
 
   function add(rawUrl: string): void {
@@ -90,5 +100,9 @@ function guessType(url: string): DiscoveredUrl['type'] {
   if (/\.(png|jpe?g|gif|svg|webp|ico|avif|bmp)$/i.test(url)) return 'image'
   if (/\.(woff2?|ttf|otf|eot)$/i.test(url)) return 'font'
   if (/\.(mp[34]|webm|ogg|wav|flac)$/i.test(url)) return 'media'
+  // Extensionless paths that start with '/' are most likely SPA routes or
+  // clean-URL pages — treat them as HTML so the renderer processes them
+  // instead of a static grab that would miss their JS content.
+  if (url.startsWith('/') && !/\.[a-zA-Z0-9]{1,10}$/.test(url)) return 'html'
   return 'other'
 }

@@ -5,7 +5,18 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'dist/**', 'node_modules/**', 'deleteme/**', 'resources/**']
+    ignores: [
+      'out/**',
+      'dist/**',
+      'node_modules/**',
+      'deleteme/**',
+      'resources/**',
+      // The Python engines are linted by Python tooling, not ESLint; their
+      // virtual-envs vendor large bundled JS (Playwright driver) we never touch.
+      'python-engine/**',
+      // Generated: PyInstaller output + build virtual-envs (npm run build:engines).
+      'build/**'
+    ]
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -19,7 +30,7 @@ export default tseslint.config(
     }
   },
   {
-    files: ['src/main/**', 'src/core/**', 'src/preload/**', '*.ts'],
+    files: ['src/main/**', 'src/core/**', 'src/preload/**', '*.ts', 'scripts/**/*.mjs'],
     languageOptions: {
       globals: globals.node
     }

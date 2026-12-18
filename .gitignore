@@ -64,3 +64,5 @@ yarn-error.log*
 
 # Temp backups (logo processing)
 /logo-backup/
+
+*backup Code.zip

@@ -73,4 +73,27 @@ describe('rewriteHtml', () => {
     expect(html).toContain('href="#top"')
     expect(html).toContain('data:image/png;base64,AAA')
   })
+
+  it('strips crossorigin and integrity from link/script so file:// can load them', () => {
+    const html = rewriteHtml(
+      '<link rel="stylesheet" crossorigin="" href="https://example.com/style.css">' +
+        '<script type="module" crossorigin integrity="sha384-abc" src="https://example.com/app.js"></script>',
+      'https://example.com/',
+      (url) =>
+        url === 'https://example.com/'
+          ? 'example.com/index.html'
+          : url === 'https://example.com/style.css'
+            ? 'example.com/style.css'
+            : url === 'https://example.com/app.js'
+              ? 'example.com/app.js'
+              : null
+    )
+    expect(html).not.toContain('crossorigin')
+    expect(html).not.toContain('integrity')
+    // The useful attributes and the rewritten local paths survive.
+    expect(html).toContain('rel="stylesheet"')
+    expect(html).toContain('type="module"')
+    expect(html).toContain('href="./style.css"')
+    expect(html).toContain('src="./app.js"')
+  })
 })

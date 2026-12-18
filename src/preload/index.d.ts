@@ -6,6 +6,7 @@ import type {
   AppSettings,
   ScheduleConfig
 } from '../../core/types'
+import type { ProxyCheckResult } from '../../core/proxy-check'
 
 export interface ClonexaApi {
   /* Projects */
@@ -55,6 +56,7 @@ export interface ClonexaApi {
   /* Settings */
   getSettings(): Promise<AppSettings>
   updateSettings(settings: Partial<AppSettings>): Promise<AppSettings>
+  testProxy(settings: Partial<AppSettings>): Promise<ProxyCheckResult>
 
   /* Auth */
   captureAuthCookies(loginUrl: string): Promise<string>
@@ -71,6 +73,7 @@ export interface ClonexaApi {
   getProjectFiles(projectId: string): Promise<{ tree: any[]; totalFiles: number; totalSize: number } | null>
   getUserDataPath(): Promise<string>
   getDownloadsPath(): Promise<string>
+  dirHasFiles(dirPath: string): Promise<boolean>
 
   /* Events */
   onCrawlEvent(callback: (projectId: string, event: CrawlEvent) => void): () => void

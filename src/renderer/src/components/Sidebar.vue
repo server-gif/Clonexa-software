@@ -14,39 +14,47 @@
       />
     </div>
 
-    <!-- Project list -->
+    <!-- Project list, split by mode -->
     <v-list v-if="filteredProjects.length > 0" density="compact" nav>
-      <v-list-item
-        v-for="project in filteredProjects"
-        :key="project.id"
-        :to="`/project/${project.id}`"
-        :active="route.params.id === project.id"
-        class="rounded-lg mx-2 mb-1"
-        @contextmenu.prevent="showContextMenu($event, project.id)"
-      >
-        <template #prepend>
-          <v-icon :icon="statusIcon(project.status)" :color="statusColor(project.status)" size="20" />
-        </template>
-
-        <v-list-item-title class="text-body-2 font-weight-medium truncate">
-          {{ project.name || project.url || 'Untitled' }}
-        </v-list-item-title>
-
-        <v-list-item-subtitle class="text-caption truncate">
-          {{ project.url || '—' }}
-        </v-list-item-subtitle>
-
-        <template #append>
-          <v-chip
-            v-if="downloadStore.isRunning(project.id)"
-            size="x-small"
-            color="primary"
-            class="progress-pulse"
+      <template v-for="group in groups" :key="group.mode">
+        <template v-if="group.items.length > 0">
+          <v-list-subheader class="text-uppercase text-caption font-weight-bold">
+            <v-icon :icon="group.icon" size="14" class="mr-1" />
+            {{ group.title }} ({{ group.items.length }})
+          </v-list-subheader>
+          <v-list-item
+            v-for="project in group.items"
+            :key="project.id"
+            :to="`/project/${project.id}`"
+            :active="route.params.id === project.id"
+            class="rounded-lg mx-2 mb-1"
+            @contextmenu.prevent="showContextMenu($event, project.id)"
           >
-            {{ getProgressPercent(project.id) }}%
-          </v-chip>
+            <template #prepend>
+              <v-icon :icon="statusIcon(project.status)" :color="statusColor(project.status)" size="20" />
+            </template>
+
+            <v-list-item-title class="text-body-2 font-weight-medium truncate">
+              {{ project.name || project.url || 'Untitled' }}
+            </v-list-item-title>
+
+            <v-list-item-subtitle class="text-caption truncate">
+              {{ project.url || '—' }}
+            </v-list-item-subtitle>
+
+            <template #append>
+              <v-chip
+                v-if="downloadStore.isRunning(project.id)"
+                size="x-small"
+                color="primary"
+                class="progress-pulse"
+              >
+                {{ getProgressPercent(project.id) }}%
+              </v-chip>
+            </template>
+          </v-list-item>
         </template>
-      </v-list-item>
+      </template>
     </v-list>
 
     <!-- Empty state -->
@@ -261,6 +269,22 @@ const filteredProjects = computed(() => {
       (p.url ?? '').toLowerCase().includes(q)
   )
 })
+
+// Two sections: normal mirrors and cloaking captures.
+const groups = computed(() => [
+  {
+    mode: 'normal',
+    title: t('sidebar.normalSection'),
+    icon: 'mdi-web',
+    items: filteredProjects.value.filter((p) => p.mode !== 'cloaking')
+  },
+  {
+    mode: 'cloaking',
+    title: t('sidebar.cloakingSection'),
+    icon: 'mdi-incognito',
+    items: filteredProjects.value.filter((p) => p.mode === 'cloaking')
+  }
+])
 
 function statusIcon(status: string): string {
   const map: Record<string, string> = {

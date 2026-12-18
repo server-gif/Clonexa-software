@@ -39,6 +39,15 @@ export function rewriteHtml(
     return full
   })
 
+  // Opened straight from disk (file://), a browser cannot satisfy CORS or
+  // Subresource Integrity on a local file: `crossorigin` makes it CORS-check the
+  // asset (file:// has no CORS headers, so the stylesheet or script is dropped —
+  // the page loads unstyled) and `integrity` blocks a tag whose bytes we
+  // re-saved. Strip both from <link>/<script> so the offline copy loads.
+  result = result.replace(/<(?:link|script)\b[^>]*>/gi, (tag) =>
+    tag.replace(/\s+(?:crossorigin|integrity)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '')
+  )
+
   return result
 }
 

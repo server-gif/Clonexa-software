@@ -192,6 +192,20 @@
       </v-card-text>
     </v-card>
 
+    <!-- Cloaking -->
+    <v-card variant="outlined" class="mb-4">
+      <v-card-title>{{ t('settings.cloaking') }}</v-card-title>
+      <v-card-text>
+        <v-switch
+          v-model="settingsStore.settings.probeConditions"
+          :label="t('settings.probeConditions')"
+          :hint="t('settings.probeConditionsHint')"
+          persistent-hint
+          color="primary"
+        />
+      </v-card-text>
+    </v-card>
+
     <!-- Proxy -->
     <v-card variant="outlined" class="mb-4">
       <v-card-title>{{ t('settings.proxy') }}</v-card-title>
@@ -217,6 +231,34 @@
             </v-col>
             <v-col cols="6">
               <v-text-field v-model="settingsStore.settings.proxyPassword" :label="t('settings.proxyPassword')" type="password" />
+            </v-col>
+            <v-col cols="12" class="d-flex align-center flex-wrap ga-3">
+              <v-btn
+                variant="tonal"
+                prepend-icon="mdi-lan-check"
+                :loading="testingProxy"
+                :disabled="!settingsStore.settings.proxyHost"
+                @click="testProxy"
+              >
+                {{ t('settings.proxyTest') }}
+              </v-btn>
+              <v-chip
+                v-if="proxyResult"
+                :color="proxyResult.ok ? 'success' : 'error'"
+                :prepend-icon="proxyResult.ok ? 'mdi-check-circle' : 'mdi-alert-circle'"
+                variant="tonal"
+              >
+                <template v-if="proxyResult.ok">
+                  {{ t('settings.proxyWorking', {
+                    ip: proxyResult.ip || '?',
+                    country: proxyResult.country || '?',
+                    ms: proxyResult.ms
+                  }) }}
+                </template>
+                <template v-else>
+                  {{ t('settings.proxyNotWorking', { error: proxyResult.error }) }}
+                </template>
+              </v-chip>
             </v-col>
           </template>
         </v-row>
@@ -253,6 +295,8 @@ const settingsStore = useSettingsStore()
 const saving = ref(false)
 const saved = ref(false)
 const detecting = ref(false)
+const testingProxy = ref(false)
+const proxyResult = ref<{ ok: boolean; ip: string | null; country: string | null; ms: number; error: string | null } | null>(null)
 const errorMsg = ref('')
 const showError = ref(false)
 
@@ -329,6 +373,25 @@ async function detectChromium(): Promise<void> {
     setError(err)
   } finally {
     detecting.value = false
+  }
+}
+
+async function testProxy(): Promise<void> {
+  testingProxy.value = true
+  proxyResult.value = null
+  try {
+    const s = settingsStore.settings
+    // Test what is in the form now, even before Save.
+    proxyResult.value = await window.api.testProxy({
+      proxyHost: s.proxyHost,
+      proxyPort: s.proxyPort,
+      proxyUsername: s.proxyUsername,
+      proxyPassword: s.proxyPassword
+    })
+  } catch (err) {
+    setError(err)
+  } finally {
+    testingProxy.value = false
   }
 }
 

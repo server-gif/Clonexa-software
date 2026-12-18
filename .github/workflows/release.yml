@@ -139,8 +139,11 @@ jobs:
           - name: windows-x64
             os: windows-latest
             args: --win
+          # Oldest supported Ubuntu on purpose: the PyInstaller engines link
+          # against the build machine's glibc, so building on an older one
+          # keeps them running on older distros (Ubuntu 22.04, Debian 12) too.
           - name: linux-x64
-            os: ubuntu-latest
+            os: ubuntu-22.04
             args: --linux
           # Intel (x64) + Apple Silicon (arm64) in a SINGLE invocation so that
           # electron-builder merges both macOS zips into one latest-mac.yml
@@ -193,8 +196,76 @@ jobs:
       - name: Build app (electron-vite)
         run: npm run build
 
+      # Standalone Python crawl engines (PyInstaller), shipped as
+      # extraResources from build/python-engine/<arch>. They must be built on
+      # the OS they run on, and per CPU arch.
+      - uses: actions/setup-python@v6
+        id: py
+        with:
+          python-version: '3.14'
+
+      # macOS: an x64 Python (runs under Rosetta on the arm64 runner) for the
+      # Intel build's engine.
+      - uses: actions/setup-python@v6
+        id: py_x64
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.14'
+          architecture: x64
+
+      - name: Build Python engines
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            node scripts/build-python-engines.mjs --arch arm64 --python '${{ steps.py.outputs.python-path }}'
+            node scripts/build-python-engines.mjs --arch x64   --python '${{ steps.py_x64.outputs.python-path }}'
+          else
+            node scripts/build-python-engines.mjs --arch x64 --python '${{ steps.py.outputs.python-path }}'
+          fi
+
+      # Never ship an installer without its engines, or with a wrong-arch one.
+      - name: Verify Python engines
+        run: |
+          set -e
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            for e in normal cloaking; do
+              file "build/python-engine/arm64/$e/clonexa-$e" | tee /dev/stderr | grep -q arm64
+              file "build/python-engine/x64/$e/clonexa-$e"   | tee /dev/stderr | grep -q x86_64
+            done
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            for e in normal cloaking; do test -f "build/python-engine/x64/$e/clonexa-$e.exe"; done
+          else
+            for e in normal cloaking; do test -x "build/python-engine/x64/$e/clonexa-$e"; done
+          fi
+          echo "Python engines OK"
+
+      # Real end-to-end crawl with each bundled engine (incl. Chrome JS render;
+      # runners ship Google Chrome). A broken engine stops the release here,
+      # before any installer is published. On macOS the x64 engine runs under
+      # Rosetta.
+      - name: Smoke-test Python engines
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            node scripts/smoke-python-engines.mjs --arch arm64
+            node scripts/smoke-python-engines.mjs --arch x64
+          else
+            node scripts/smoke-python-engines.mjs --arch x64
+          fi
+
       - name: Package installers
         run: npx electron-builder ${{ matrix.args }} --publish never
+
+      # Re-test the engines from inside the packaged app, i.e. exactly what the
+      # installers ship (after macOS signing, with Linux file permissions).
+      - name: Smoke-test packaged engines
+        run: |
+          set -e
+          case "$RUNNER_OS" in
+            Windows) node scripts/smoke-python-engines.mjs --dir dist/win-unpacked/resources/python-engine ;;
+            Linux)   node scripts/smoke-python-engines.mjs --dir dist/linux-unpacked/resources/python-engine ;;
+            macOS)
+              node scripts/smoke-python-engines.mjs --dir dist/mac-arm64/Clonexa.app/Contents/Resources/python-engine
+              node scripts/smoke-python-engines.mjs --dir dist/mac/Clonexa.app/Contents/Resources/python-engine ;;
+          esac
 
       - name: Upload installers
         uses: actions/upload-artifact@v7

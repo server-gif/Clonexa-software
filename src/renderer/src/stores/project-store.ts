@@ -6,6 +6,7 @@ interface CrawlProject {
   name: string
   url: string
   outputDir: string
+  mode: 'normal' | 'cloaking'
   status: string
   config: any
   stats: any

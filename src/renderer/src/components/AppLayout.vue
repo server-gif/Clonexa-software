@@ -15,11 +15,21 @@
         <v-btn
           color="primary"
           block
-          prepend-icon="mdi-plus"
-          @click="createNewProject"
+          prepend-icon="mdi-web"
+          @click="createNewProject('normal')"
+          class="mb-2"
+        >
+          {{ t('sidebar.newNormal') }}
+        </v-btn>
+        <v-btn
+          color="deep-purple"
+          variant="tonal"
+          block
+          prepend-icon="mdi-incognito"
+          @click="createNewProject('cloaking')"
           class="mb-3"
         >
-          {{ t('sidebar.newProject') }}
+          {{ t('sidebar.newCloaking') }}
         </v-btn>
       </div>
 
@@ -66,19 +76,23 @@ const route = useRoute()
 const projectStore = useProjectStore()
 const drawer = ref(true)
 
-async function createNewProject(): Promise<void> {
+async function createNewProject(mode: 'normal' | 'cloaking' = 'normal'): Promise<void> {
   try {
-    // Reuse an untouched blank project instead of piling up "New Project"
-    // rows when the button is clicked repeatedly.
+    // Reuse an untouched blank project of the same mode instead of piling up
+    // "New Project" rows when the button is clicked repeatedly.
     await projectStore.loadProjects()
     const blank = projectStore.projects.find(
-      (p) => p.name === 'New Project' && (p.url === 'https://' || p.url === '') && p.status === 'idle'
+      (p) => p.name === 'New Project' && (p.url === 'https://' || p.url === '') && p.status === 'idle' && p.mode === mode
     )
     const project = blank ?? (await projectStore.createProject({
       name: 'New Project',
       url: 'https://',
+      mode,
       // Keep empty so DownloadForm can derive baseDir from settings.defaultOutputDir correctly.
-      outputDir: ''
+      outputDir: '',
+      // Both modes default to a full-site clone (unlimited depth/pages, sitemap
+      // seeding on) so Normal mirrors the entire site, every page, by default.
+      config: { maxDepth: 0, maxPages: 0, useSitemaps: true }
     }))
     router.push(`/project/${project.id}`)
   } catch (err) {

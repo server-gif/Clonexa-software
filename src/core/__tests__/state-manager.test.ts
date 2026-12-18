@@ -17,6 +17,7 @@ function makeProject(id: string, overrides: Partial<CrawlProject> = {}): CrawlPr
     name: `Project ${id}`,
     url: 'https://example.com/',
     outputDir: join(dir, id),
+    mode: 'normal',
     status: 'idle',
     config: defaultCrawlConfig(),
     stats: defaultStats(),
@@ -54,6 +55,17 @@ describe('StateManager projects', () => {
     expect(p1?.name).toBe('Project p1')
     expect(p1?.config.maxDepth).toBe(defaultCrawlConfig().maxDepth)
     expect(sm.getProject('missing')).toBeNull()
+  })
+
+  it('persists project mode and defaults missing mode to normal', () => {
+    sm.createProject(makeProject('normal1'))
+    sm.createProject(makeProject('cloak1', { mode: 'cloaking' }))
+
+    expect(sm.getProject('normal1')?.mode).toBe('normal')
+    expect(sm.getProject('cloak1')?.mode).toBe('cloaking')
+
+    sm.updateProject('normal1', { mode: 'cloaking' })
+    expect(sm.getProject('normal1')?.mode).toBe('cloaking')
   })
 
   it('updates project fields', () => {

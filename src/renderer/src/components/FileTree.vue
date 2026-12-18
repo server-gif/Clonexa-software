@@ -168,22 +168,34 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0)} ${units[i]}`
 }
 
+// Incremented on every load so a slow response for a previously selected
+// project can't overwrite the tree of the project now on screen.
+let loadSeq = 0
+
 async function refreshTree(): Promise<void> {
+  const seq = ++loadSeq
   loading.value = true
   try {
     const data = await window.api.getProjectFiles(props.projectId)
-    if (data) {
-      tree.value = data.tree
-      totalFiles.value = data.totalFiles
-      totalSize.value = data.totalSize
-      // Auto-expand root-level directories
-      for (const node of data.tree) {
-        if (node.isDir) expandedDirs.value.add(node.path)
-      }
+    if (seq !== loadSeq) return
+    tree.value = data?.tree ?? []
+    totalFiles.value = data?.totalFiles ?? 0
+    totalSize.value = data?.totalSize ?? 0
+    // Auto-expand root-level directories
+    for (const node of tree.value) {
+      if (node.isDir) expandedDirs.value.add(node.path)
     }
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
+}
+
+function resetTree(): void {
+  tree.value = []
+  totalFiles.value = 0
+  totalSize.value = 0
+  search.value = ''
+  expandedDirs.value = new Set()
 }
 
 function openRootDir(): void {
@@ -225,7 +237,15 @@ function openIndexInBrowser(): void {
 }
 
 onMounted(refreshTree)
-watch(() => props.projectId, refreshTree)
+watch(
+  () => props.projectId,
+  () => {
+    resetTree()
+    refreshTree()
+  }
+)
+// The output folder is assigned when a crawl starts; reload once it is known.
+watch(() => props.outputDir, refreshTree)
 </script>
 
 <style scoped>

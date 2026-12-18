@@ -21,6 +21,7 @@ interface AppSettings {
   proxyPort: number
   proxyUsername: string
   proxyPassword: string
+  probeConditions: boolean
 }
 
 const defaultSettings: AppSettings = {
@@ -42,7 +43,8 @@ const defaultSettings: AppSettings = {
   proxyHost: '',
   proxyPort: 8080,
   proxyUsername: '',
-  proxyPassword: ''
+  proxyPassword: '',
+  probeConditions: true
 }
 
 export const useSettingsStore = defineStore('settings', () => {
