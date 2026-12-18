@@ -288,7 +288,10 @@ jobs:
   release:
     name: Publish release
     needs: [tag, build]
-    if: ${{ needs.build.result == 'success' }}
+    # always(): on a tag push the `tag` job is skipped, and without it GitHub
+    # would skip this job too (so a pushed tag built installers but never
+    # published them). Still requires every build to succeed.
+    if: ${{ always() && needs.build.result == 'success' && (needs.tag.result == 'success' || needs.tag.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
