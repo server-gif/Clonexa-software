@@ -199,14 +199,14 @@ jobs:
       # Standalone Python crawl engines (PyInstaller), shipped as
       # extraResources from build/python-engine/<arch>. They must be built on
       # the OS they run on, and per CPU arch.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         id: py
         with:
           python-version: '3.14'
 
       # macOS: an x64 Python (runs under Rosetta on the arm64 runner) for the
       # Intel build's engine.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         id: py_x64
         if: runner.os == 'macOS'
         with:
